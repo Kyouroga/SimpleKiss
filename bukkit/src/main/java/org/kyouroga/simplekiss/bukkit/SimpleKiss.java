@@ -86,7 +86,7 @@ public class SimpleKiss extends JavaPlugin implements SimpleKissBridge, Listener
         }
         if (manager != null) {
             manager.close();
-            getLogger().info("SimpleKiss shutting down cleanly");
+            getLogger().info("SimpleKiss shutting down; in-memory player preferences will be cleared");
         }
     }
 

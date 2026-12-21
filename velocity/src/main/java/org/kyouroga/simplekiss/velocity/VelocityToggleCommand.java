@@ -18,7 +18,7 @@ import com.velocitypowered.api.command.CommandSource;
 import com.velocitypowered.api.command.SimpleCommand;
 import com.velocitypowered.api.proxy.Player;
 import net.kyori.adventure.text.Component;
-import org.kyouroga.simplekiss.storage.PlayerPreferenceDatabase;
+import org.kyouroga.simplekiss.storage.PlayerPreferenceStore;
 
 import java.util.List;
 import java.util.Locale;
@@ -29,21 +29,21 @@ import java.util.stream.Stream;
  */
 final class VelocityToggleCommand implements SimpleCommand {
     private final VelocityPlugin plugin;
-    private final PlayerPreferenceDatabase database;
+    private final PlayerPreferenceStore preferenceStore;
 
     /**
-     * Creates the command using the plugin's persistent preferences.
+     * Creates the command using the plugin's in-memory preferences.
      *
      * @param plugin active proxy plugin
-     * @param database preference database
+     * @param preferenceStore runtime preference store
      */
-    VelocityToggleCommand(VelocityPlugin plugin, PlayerPreferenceDatabase database) {
+    VelocityToggleCommand(VelocityPlugin plugin, PlayerPreferenceStore preferenceStore) {
         this.plugin = plugin;
-        this.database = database;
+        this.preferenceStore = preferenceStore;
     }
 
     /**
-     * Persists the requested state and forwards it to the player's current Paper server.
+     * Stores the requested state for this proxy session and forwards it to Paper.
      */
     @Override
     public void execute(Invocation invocation) {
@@ -65,15 +65,10 @@ final class VelocityToggleCommand implements SimpleCommand {
             }
 
             if (args.length == 1) {
-                try {
-                    boolean enabled = database.findEnabled(player.getUniqueId()).orElse(true);
-                    player.sendMessage(Component.text(
-                            "Kiss interactions are currently " + (enabled ? "enabled." : "disabled.")
-                    ));
-                } catch (IllegalStateException exception) {
-                    plugin.logPreferenceFailure(exception);
-                    player.sendMessage(Component.text("Could not read your kiss preference. Please try again later."));
-                }
+                boolean enabled = preferenceStore.isEnabled(player.getUniqueId());
+                player.sendMessage(Component.text(
+                        "Kiss interactions are currently " + (enabled ? "enabled." : "disabled.")
+                ));
                 return;
             }
 
@@ -83,14 +78,9 @@ final class VelocityToggleCommand implements SimpleCommand {
             }
 
             boolean enabled = Boolean.parseBoolean(args[1]);
-            try {
-                database.saveEnabled(player.getUniqueId(), enabled);
-                plugin.sendPreference(player, enabled);
-                player.sendMessage(Component.text("Kiss interactions " + (enabled ? "enabled." : "disabled.")));
-            } catch (IllegalStateException exception) {
-                plugin.logPreferenceFailure(exception);
-                player.sendMessage(Component.text("Could not save your kiss preference. Please try again later."));
-            }
+            preferenceStore.setEnabled(player.getUniqueId(), enabled);
+            plugin.sendPreference(player, enabled);
+            player.sendMessage(Component.text("Kiss interactions " + (enabled ? "enabled." : "disabled.")));
             return;
         }
 

@@ -33,7 +33,7 @@ public final class PlayerPreferenceMessage {
     }
 
     /**
-     * Creates a message asking the connected Paper server for the player's saved preference.
+     * Creates a message asking the connected Paper server for the player's current preference.
      *
      * @param playerId UUID of the player to query
      * @return encoded request

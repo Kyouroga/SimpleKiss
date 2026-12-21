@@ -27,7 +27,7 @@ import java.util.List;
 import java.util.Locale;
 
 /**
- * Handles /spkiss commands for Minecraft Java Edition 1.21.x and 26.1.x through 26.3.
+ * Handles /spkiss commands for supported Paper versions from 1.21.x through 26.4.x.
  */
 public final class SimpleKissCommand implements CommandExecutor, TabCompleter {
     private final SimpleKiss plugin;
@@ -39,7 +39,7 @@ public final class SimpleKissCommand implements CommandExecutor, TabCompleter {
     /**
      * Executes the public player toggle or an authorized configuration reload.
      *
-     * @since 26.3
+     * @since 26.4
      */
     @Override
     public boolean onCommand(CommandSender sender, Command command, String label, String[] args) {

@@ -18,11 +18,9 @@ import org.bukkit.entity.Player;
 import org.bukkit.scheduler.BukkitTask;
 import org.kyouroga.simplekiss.api.SimpleKissBridge;
 import org.kyouroga.simplekiss.config.PlatformConfig;
-import org.kyouroga.simplekiss.storage.PlayerPreferenceDatabase;
+import org.kyouroga.simplekiss.storage.PlayerPreferenceStore;
 
 import java.util.HashMap;
-import java.util.HashSet;
-import java.util.Set;
 import java.util.UUID;
 
 /**
@@ -40,23 +38,20 @@ public class KissManager {
     private final HashMap<UUID, Long> cooldowns = new HashMap<>();
     private long currentTick;
 
-    // Players who have opted out of kiss interactions.
-    private final Set<UUID> disabledPlayers;
-    private final PlayerPreferenceDatabase preferenceDatabase;
+    private final PlayerPreferenceStore preferenceStore;
     private BukkitTask task;
 
     /**
-     * Creates a manager backed by the platform plugin, configuration, and preference database.
+     * Creates a manager backed by the platform plugin, configuration, and in-memory preferences.
      */
     public KissManager(
             SimpleKissBridge plugin,
             PlatformConfig config,
-            PlayerPreferenceDatabase preferenceDatabase
+            PlayerPreferenceStore preferenceStore
     ) {
         this.plugin = plugin;
         this.config = config;
-        this.preferenceDatabase = preferenceDatabase;
-        this.disabledPlayers = new HashSet<>(preferenceDatabase.loadDisabledPlayers());
+        this.preferenceStore = preferenceStore;
     }
 
     public int getCharge(Player p) {
@@ -101,7 +96,7 @@ public class KissManager {
      * Returns whether a player has kiss interactions enabled.
      */
     public boolean isEnabled(PlayerIdentity player) {
-        return !disabledPlayers.contains(player.getUniqueId());
+        return preferenceStore.isEnabled(player.getUniqueId());
     }
 
     /**
@@ -109,12 +104,8 @@ public class KissManager {
      */
     public void setEnabled(PlayerIdentity player, boolean enabled) {
         UUID playerId = player.getUniqueId();
-        // Persist first so a failed database write cannot diverge from in-memory state.
-        preferenceDatabase.saveEnabled(playerId, enabled);
-        if (enabled) {
-            disabledPlayers.remove(playerId);
-        } else {
-            disabledPlayers.add(playerId);
+        preferenceStore.setEnabled(playerId, enabled);
+        if (!enabled) {
             resetCharge(player);
         }
     }
@@ -129,7 +120,7 @@ public class KissManager {
     }
 
     /**
-     * Cancels this manager's repeating task without closing the shared database.
+     * Cancels this manager's repeating task.
      */
     public void stopTask() {
         if (task != null) {
@@ -138,21 +129,15 @@ public class KissManager {
         }
     }
 
-    /**
-     * Returns the database shared by this manager and its reload replacement.
-     *
-     * @return the active player preference database
-     */
-    public PlayerPreferenceDatabase getPreferenceDatabase() {
-        return preferenceDatabase;
+    public PlayerPreferenceStore getPreferenceStore() {
+        return preferenceStore;
     }
 
     /**
-     * Stops the repeating task and closes the preference database on plugin shutdown.
+     * Stops the repeating task on plugin shutdown.
      */
     public void close() {
         stopTask();
-        preferenceDatabase.close();
     }
 
     /**

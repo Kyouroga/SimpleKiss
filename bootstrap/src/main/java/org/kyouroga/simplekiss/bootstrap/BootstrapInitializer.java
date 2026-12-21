@@ -19,7 +19,7 @@ import org.kyouroga.simplekiss.compat.UniversalEntry;
 import org.kyouroga.simplekiss.config.PlatformConfig;
 import org.kyouroga.simplekiss.service.KissManager;
 import org.kyouroga.simplekiss.service.KissTask;
-import org.kyouroga.simplekiss.storage.PlayerPreferenceDatabase;
+import org.kyouroga.simplekiss.storage.PlayerPreferenceStore;
 
 import java.io.File;
 import java.io.IOException;
@@ -53,10 +53,7 @@ public final class BootstrapInitializer {
             plugin.getLogger().warning("Invalid plugin settings detected; using safe defaults.");
         }
 
-        PlayerPreferenceDatabase preferenceDatabase = new PlayerPreferenceDatabase(
-                plugin.getDataFolder().toPath().resolve("player-preferences.db")
-        );
-        KissManager manager = new KissManager(plugin, config, preferenceDatabase);
+        KissManager manager = new KissManager(plugin, config, new PlayerPreferenceStore());
         manager.setTask(new KissTask(plugin, manager, config).runTaskTimer(plugin, 0L, 1L));
 
         return manager;
@@ -99,10 +96,10 @@ public final class BootstrapInitializer {
             restoreDefaultConfig(plugin);
             config = PlatformConfig.from(plugin);
         }
-        PlayerPreferenceDatabase preferenceDatabase = previous == null
-                ? new PlayerPreferenceDatabase(plugin.getDataFolder().toPath().resolve("player-preferences.db"))
-                : previous.getPreferenceDatabase();
-        KissManager manager = new KissManager(plugin, config, preferenceDatabase);
+        PlayerPreferenceStore preferenceStore = previous == null
+                ? new PlayerPreferenceStore()
+                : previous.getPreferenceStore();
+        KissManager manager = new KissManager(plugin, config, preferenceStore);
         manager.setTask(new KissTask(plugin, manager, config).runTaskTimer(plugin, 0L, 1L));
         return manager;
     }
