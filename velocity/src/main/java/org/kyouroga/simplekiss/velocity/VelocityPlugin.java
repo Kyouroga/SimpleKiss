@@ -32,7 +32,7 @@ import com.velocitypowered.api.proxy.messages.MinecraftChannelIdentifier;
 import net.kyori.adventure.text.Component;
 import org.slf4j.Logger;
 import org.kyouroga.simplekiss.config.PlatformConfig;
-import org.kyouroga.simplekiss.storage.PlayerPreferenceDatabase;
+import org.kyouroga.simplekiss.storage.PlayerPreferenceStore;
 import org.kyouroga.simplekiss.storage.PlayerPreferenceMessage;
 
 import java.io.IOException;
@@ -59,7 +59,7 @@ public final class VelocityPlugin {
     private final ChannelIdentifier preferenceChannel =
             MinecraftChannelIdentifier.from(PlayerPreferenceMessage.CHANNEL);
     private PlatformConfig config = PlatformConfig.fromMap("Velocity", Map.of());
-    private PlayerPreferenceDatabase preferenceDatabase;
+    private final PlayerPreferenceStore preferenceStore = new PlayerPreferenceStore();
     private VelocityUpdateNotifier updateNotifier;
     private CommandMeta toggleCommandMeta;
 
@@ -80,15 +80,16 @@ public final class VelocityPlugin {
     }
 
     /**
-     * Checks whether this plugin is running on the supported Velocity 3.x API family.
+     * Checks whether this plugin is running on a supported Velocity 3.x or 4.x proxy.
      *
      * @param server proxy server to inspect
-     * @return true when the proxy identifies as Velocity 3.x
+     * @return true when the proxy identifies as Velocity 3.x or 4.x
      */
     public boolean isSupported(ProxyServer server) {
         return server != null
                 && server.getVersion().getName().startsWith("Velocity")
-                && server.getVersion().getVersion().startsWith("3.");
+                && (server.getVersion().getVersion().startsWith("3.")
+                || server.getVersion().getVersion().startsWith("4."));
     }
 
     /**
@@ -117,7 +118,7 @@ public final class VelocityPlugin {
     }
 
     /**
-     * Initializes commands, messaging, persistence, and update notifications.
+     * Initializes commands, messaging, in-memory preferences, and update notifications.
      */
     @Subscribe
     public void onProxyInitialization(ProxyInitializeEvent event) {
@@ -127,7 +128,6 @@ public final class VelocityPlugin {
         } catch (IOException exception) {
             throw new IllegalStateException("Unable to load Velocity configuration.", exception);
         }
-        preferenceDatabase = new PlayerPreferenceDatabase(dataDirectory.resolve("player-preferences.db"));
         proxyServer.getChannelRegistrar().register(preferenceChannel);
 
         toggleCommandMeta = proxyServer.getCommandManager()
@@ -136,7 +136,7 @@ public final class VelocityPlugin {
                 .build();
         proxyServer.getCommandManager().register(
                 toggleCommandMeta,
-                new VelocityToggleCommand(this, preferenceDatabase)
+                new VelocityToggleCommand(this, preferenceStore)
         );
         logger.info("Velocity compatibility layer active");
         enable(proxyServer);
@@ -154,7 +154,7 @@ public final class VelocityPlugin {
     }
 
     /**
-     * Releases the database, command registration, channel, and update task on shutdown.
+     * Releases command registration, the channel, and update task on shutdown.
      */
     @Subscribe
     public void onProxyShutdown(ProxyShutdownEvent event) {
@@ -164,9 +164,6 @@ public final class VelocityPlugin {
         }
         proxyServer.getEventManager().unregisterListener(this, this);
         proxyServer.getChannelRegistrar().unregister(preferenceChannel);
-        if (preferenceDatabase != null) {
-            preferenceDatabase.close();
-        }
     }
 
     /**
@@ -206,20 +203,16 @@ public final class VelocityPlugin {
     }
 
     /**
-     * Requests the Paper backend's saved state whenever a player connects or switches servers.
+     * Restores a cached preference after server switches, or queries the backend.
      */
     @Subscribe
     public void onServerConnected(ServerConnectedEvent event) {
         Player player = event.getPlayer();
-        try {
-            byte[] message = preferenceDatabase.findEnabled(player.getUniqueId())
-                    .map(enabled -> PlayerPreferenceMessage.encodePreference(player.getUniqueId(), enabled))
-                    .orElseGet(() -> PlayerPreferenceMessage.encodeRequest(player.getUniqueId()));
-            player.getCurrentServer().ifPresent(connection ->
-                    connection.sendPluginMessage(preferenceChannel, message));
-        } catch (IllegalStateException exception) {
-            logger.error("Unable to synchronize player preference.", exception);
-        }
+        byte[] message = preferenceStore.findEnabled(player.getUniqueId())
+                .map(enabled -> PlayerPreferenceMessage.encodePreference(player.getUniqueId(), enabled))
+                .orElseGet(() -> PlayerPreferenceMessage.encodeRequest(player.getUniqueId()));
+        player.getCurrentServer().ifPresent(connection ->
+                connection.sendPluginMessage(preferenceChannel, message));
     }
 
     /**
@@ -242,8 +235,8 @@ public final class VelocityPlugin {
                 logger.warn("Rejected an invalid backend preference message.");
                 return;
             }
-            preferenceDatabase.saveEnabled(message.playerId(), message.enabled());
-        } catch (IOException | IllegalStateException exception) {
+            preferenceStore.setEnabled(message.playerId(), message.enabled());
+        } catch (IOException exception) {
             logger.warn("Unable to process backend preference message.", exception);
         }
     }
@@ -264,14 +257,6 @@ public final class VelocityPlugin {
     }
 
     /**
-     * Logs a preference persistence failure.
-     *
-     * @param exception database failure
-     */
-    void logPreferenceFailure(IllegalStateException exception) {
-        logger.warn("Unable to save player preference.", exception);
-    }
-
     /**
      * Returns the running plugin version for update checks.
      *

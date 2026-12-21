@@ -24,7 +24,7 @@ import net.md_5.bungee.api.plugin.Listener;
 import net.md_5.bungee.api.plugin.Plugin;
 import net.md_5.bungee.event.EventHandler;
 import org.kyouroga.simplekiss.config.PlatformConfig;
-import org.kyouroga.simplekiss.storage.PlayerPreferenceDatabase;
+import org.kyouroga.simplekiss.storage.PlayerPreferenceStore;
 import org.kyouroga.simplekiss.storage.PlayerPreferenceMessage;
 
 import java.io.File;
@@ -39,7 +39,7 @@ import java.util.logging.Level;
 public final class BungeePlugin extends Plugin implements Listener {
     private PlatformConfig config;
     private BungeeUpdateNotifier updateNotifier;
-    private PlayerPreferenceDatabase preferenceDatabase;
+    private final PlayerPreferenceStore preferenceStore = new PlayerPreferenceStore();
 
     /**
      * Creates an instance without loaded configuration.
@@ -64,11 +64,8 @@ public final class BungeePlugin extends Plugin implements Listener {
             throw new IllegalStateException("Unable to load BungeeCord configuration.", exception);
         }
         getProxy().registerChannel(PlayerPreferenceMessage.CHANNEL);
-        preferenceDatabase = new PlayerPreferenceDatabase(
-                getDataFolder().toPath().resolve("player-preferences.db")
-        );
         getProxy().getPluginManager().registerListener(this, this);
-        getProxy().getPluginManager().registerCommand(this, new BungeeToggleCommand(this, preferenceDatabase));
+        getProxy().getPluginManager().registerCommand(this, new BungeeToggleCommand(this, preferenceStore));
         getLogger().info("BungeeCord compatibility layer active");
         updateNotifier = BungeeUpdateNotifier.start(this, config);
     }
@@ -81,9 +78,6 @@ public final class BungeePlugin extends Plugin implements Listener {
         getProxy().getPluginManager().unregisterListeners(this);
         getProxy().getPluginManager().unregisterCommands(this);
         getProxy().unregisterChannel(PlayerPreferenceMessage.CHANNEL);
-        if (preferenceDatabase != null) {
-            preferenceDatabase.close();
-        }
     }
 
     /**
@@ -151,20 +145,16 @@ public final class BungeePlugin extends Plugin implements Listener {
     }
 
     /**
-     * Requests the backend's persisted state after a player connects or switches servers.
+     * Restores the in-memory preference after a player switches servers, or queries the backend.
      */
     @EventHandler
     public void onServerConnected(ServerConnectedEvent event) {
         ProxiedPlayer player = event.getPlayer();
-        try {
-            Optional<Boolean> savedPreference = preferenceDatabase.findEnabled(player.getUniqueId());
-            byte[] message = savedPreference
-                    .map(enabled -> PlayerPreferenceMessage.encodePreference(player.getUniqueId(), enabled))
-                    .orElseGet(() -> PlayerPreferenceMessage.encodeRequest(player.getUniqueId()));
-            player.sendData(PlayerPreferenceMessage.CHANNEL, message);
-        } catch (IllegalStateException exception) {
-            getLogger().log(Level.SEVERE, "Unable to synchronize player preference.", exception);
-        }
+        Optional<Boolean> savedPreference = preferenceStore.findEnabled(player.getUniqueId());
+        byte[] message = savedPreference
+                .map(enabled -> PlayerPreferenceMessage.encodePreference(player.getUniqueId(), enabled))
+                .orElseGet(() -> PlayerPreferenceMessage.encodeRequest(player.getUniqueId()));
+        player.sendData(PlayerPreferenceMessage.CHANNEL, message);
     }
 
     /**
@@ -187,8 +177,8 @@ public final class BungeePlugin extends Plugin implements Listener {
                 getLogger().warning("Rejected an invalid backend preference message.");
                 return;
             }
-            preferenceDatabase.saveEnabled(message.playerId(), message.enabled());
-        } catch (IOException | IllegalStateException exception) {
+            preferenceStore.setEnabled(message.playerId(), message.enabled());
+        } catch (IOException exception) {
             getLogger().log(Level.WARNING, "Unable to process backend preference message.", exception);
         }
     }

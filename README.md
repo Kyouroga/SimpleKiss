@@ -8,13 +8,16 @@ Players will sneak, look at the player, and hold their aim long enough to trigge
 - Configurable interaction distance and viewing angle.
 - Adjustable charge time before the effect is triggered.
 - Per-player cooldowns.
-- Player toggle preferences stored in a local SQLite database and retained across restarts and plugin reloads.
 - Heart particles shown only to the appropriate players.
+
+> [!IMPORTANT]
+> Player toggle preferences kept in memory and retained across plugin reloads, but cleared when the server or proxy restarts.
 
 ## Requirements
 
-- Minecraft Java Edition 1.21.x, 26.1.x, 26.2, or 26.3
-- To build from source: JDK 25 or newer, required by the currently published Paper 26.3 API
+- Minecraft Java Edition 1.21.x through 26.4.x on Paper
+- BungeeCord API 1.21-R0.4 and Velocity 3.x/4.x proxies
+- To build from source: JDK 25 or newer, required by the currently published Paper 26.4 API
 - To run: use the Java runtime required by your Minecraft server version; the plugin is compiled to Java 21-compatible bytecode
 
 > [!NOTE]
@@ -29,7 +32,7 @@ Players will sneak, look at the player, and hold their aim long enough to trigge
 5. Edit `plugins/SimpleKiss/config.yml` if needed.
 6. Restart the server.
 
-Player toggle preferences are stored in `player-preferences.db` in each plugin's data directory. When a proxy is installed, its database is the network-wide preference source and synchronizes preferences with Paper backends as players connect. Install SimpleKiss on every Paper backend and configure the proxy's normal UUID forwarding so player identities match. Keep the Paper and proxy database files when backing up or moving plugin data folders.
+Player toggle preferences are held in memory. They survive a Paper plugin configuration reload and server switches handled by an installed proxy, but are not written to disk and are lost when the process holding them restarts. A proxy synchronizes preferences with Paper backends as players connect, so a still-running backend can repopulate a restarted proxy's cache. Install SimpleKiss on every Paper backend and configure the proxy's normal UUID forwarding so player identities match.
 
 ## Commands
 
@@ -85,7 +88,7 @@ The build outputs the release jars to `target/`:
 
 Full build notes are in [docs/GRADLE.md](docs/GRADLE.md).
 
-Building against the currently published Paper 26.3 API requires JDK 25 or newer. This is a build-time requirement only: generated plugin classes target Java 21-compatible bytecode. The Minecraft server still needs the Java runtime required by its own Minecraft version.
+Building against the currently published Paper 26.4 API requires JDK 25 or newer. This is a build-time requirement only: generated plugin classes target Java 21-compatible bytecode. The Minecraft server still needs the Java runtime required by its own Minecraft version.
 
 ```text
 target/

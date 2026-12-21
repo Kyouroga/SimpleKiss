@@ -20,5 +20,5 @@ dependencies {
     implementation project(':common')
     implementation project(':universal')
     implementation 'org.yaml:snakeyaml:2.0'
-    compileOnly 'com.velocitypowered:velocity-api:3.4.0'
+    compileOnly 'com.velocitypowered:velocity-api:4.4.1'
 }

@@ -18,29 +18,29 @@ import net.md_5.bungee.api.CommandSender;
 import net.md_5.bungee.api.chat.TextComponent;
 import net.md_5.bungee.api.connection.ProxiedPlayer;
 import net.md_5.bungee.api.plugin.Command;
-import org.kyouroga.simplekiss.storage.PlayerPreferenceDatabase;
+import org.kyouroga.simplekiss.storage.PlayerPreferenceStore;
 
 /**
  * Handles proxy-side /spkiss toggle commands.
  */
 final class BungeeToggleCommand extends Command {
     private final BungeePlugin plugin;
-    private final PlayerPreferenceDatabase database;
+    private final PlayerPreferenceStore preferenceStore;
 
     /**
-     * Creates the command using the plugin's persistent preferences.
+     * Creates the command using the plugin's in-memory preferences.
      *
      * @param plugin active proxy plugin
-     * @param database preference database
+     * @param preferenceStore runtime preference store
      */
-    BungeeToggleCommand(BungeePlugin plugin, PlayerPreferenceDatabase database) {
+    BungeeToggleCommand(BungeePlugin plugin, PlayerPreferenceStore preferenceStore) {
         super("spkiss");
         this.plugin = plugin;
-        this.database = database;
+        this.preferenceStore = preferenceStore;
     }
 
     /**
-     * Persists the requested state and forwards it to the player's current Paper server.
+     * Stores the requested state for this proxy session and forwards it to Paper.
      */
     @Override
     public void execute(CommandSender sender, String[] args) {
@@ -60,15 +60,10 @@ final class BungeeToggleCommand extends Command {
             }
 
             if (args.length == 1) {
-                try {
-                    boolean enabled = database.findEnabled(player.getUniqueId()).orElse(true);
-                    player.sendMessage(new TextComponent(
-                            "Kiss interactions are currently " + (enabled ? "enabled." : "disabled.")
-                    ));
-                } catch (IllegalStateException exception) {
-                    plugin.getLogger().warning("Unable to read player preference: " + exception.getMessage());
-                    player.sendMessage(new TextComponent("Could not read your kiss preference. Please try again later."));
-                }
+                boolean enabled = preferenceStore.isEnabled(player.getUniqueId());
+                player.sendMessage(new TextComponent(
+                        "Kiss interactions are currently " + (enabled ? "enabled." : "disabled.")
+                ));
                 return;
             }
 
@@ -78,14 +73,9 @@ final class BungeeToggleCommand extends Command {
             }
 
             boolean enabled = Boolean.parseBoolean(args[1]);
-            try {
-                database.saveEnabled(player.getUniqueId(), enabled);
-                plugin.sendPreference(player, enabled);
-                player.sendMessage(new TextComponent("Kiss interactions " + (enabled ? "enabled." : "disabled.")));
-            } catch (IllegalStateException exception) {
-                plugin.getLogger().warning("Unable to save player preference: " + exception.getMessage());
-                player.sendMessage(new TextComponent("Could not save your kiss preference. Please try again later."));
-            }
+            preferenceStore.setEnabled(player.getUniqueId(), enabled);
+            plugin.sendPreference(player, enabled);
+            player.sendMessage(new TextComponent("Kiss interactions " + (enabled ? "enabled." : "disabled.")));
             return;
         }
 

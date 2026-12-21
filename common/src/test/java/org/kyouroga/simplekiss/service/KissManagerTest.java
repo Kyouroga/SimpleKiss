@@ -15,13 +15,11 @@
 package org.kyouroga.simplekiss.service;
 
 import org.junit.jupiter.api.Test;
-import org.junit.jupiter.api.io.TempDir;
 import org.kyouroga.simplekiss.api.SimpleKissBridge;
 import org.kyouroga.simplekiss.config.PlatformConfig;
-import org.kyouroga.simplekiss.storage.PlayerPreferenceDatabase;
+import org.kyouroga.simplekiss.storage.PlayerPreferenceStore;
 
 import java.lang.reflect.Proxy;
-import java.nio.file.Path;
 import java.util.UUID;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
@@ -29,9 +27,6 @@ import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 class KissManagerTest {
-
-    @TempDir
-    Path temporaryDirectory;
 
     /**
      * Verifies that charge and cooldown state can be created and cleared.
@@ -50,7 +45,7 @@ class KissManagerTest {
                 true,
                 "simplekiss.reload"
         );
-        KissManager manager = new KissManager(plugin, config, createDatabase("charge.db"));
+        KissManager manager = new KissManager(plugin, config, new PlayerPreferenceStore());
 
         TestPlayer player = new TestPlayer("00000000-0000-0000-0000-000000000001");
 
@@ -75,7 +70,7 @@ class KissManagerTest {
      */
     @Test
     void cooldownExpiresAfterConfiguredNumberOfTicks() {
-        KissManager manager = new KissManager(createPlugin(), testConfig(), createDatabase("tick-cooldown.db"));
+        KissManager manager = new KissManager(createPlugin(), testConfig(), new PlayerPreferenceStore());
         TestPlayer player = new TestPlayer("00000000-0000-0000-0000-000000000004");
 
         manager.setCooldown(player);
@@ -93,7 +88,7 @@ class KissManagerTest {
 
     @Test
     void forgetPlayerClearsTransientState() {
-        KissManager manager = new KissManager(createPlugin(), testConfig(), createDatabase("forget-player.db"));
+        KissManager manager = new KissManager(createPlugin(), testConfig(), new PlayerPreferenceStore());
         TestPlayer player = new TestPlayer("00000000-0000-0000-0000-000000000005");
 
         manager.addCharge(player);
@@ -120,7 +115,7 @@ class KissManagerTest {
                 0.5,
                 true,
                 "simplekiss.reload"
-        ), createDatabase("preferences.db"));
+        ), new PlayerPreferenceStore());
         TestPlayer firstPlayer = new TestPlayer("00000000-0000-0000-0000-000000000001");
         TestPlayer secondPlayer = new TestPlayer("00000000-0000-0000-0000-000000000002");
 
@@ -139,37 +134,25 @@ class KissManagerTest {
     }
 
     /**
-     * Verifies that disabled preferences survive closing and reopening the database.
+     * Verifies that reloads share preferences while a fresh store starts with defaults.
      */
     @Test
-    void disabledPreferenceSurvivesDatabaseReopen() {
+    void preferencesSurviveReloadButNotRestart() {
         TestPlayer player = new TestPlayer("00000000-0000-0000-0000-000000000003");
-        PlayerPreferenceDatabase database = createDatabase("persistent-preferences.db");
-        KissManager manager = new KissManager(createPlugin(), testConfig(), database);
+        PlayerPreferenceStore store = new PlayerPreferenceStore();
+        KissManager manager = new KissManager(createPlugin(), testConfig(), store);
 
         manager.setEnabled(player, false);
         manager.close();
 
-        KissManager reloadedManager = new KissManager(
-                createPlugin(),
-                testConfig(),
-                createDatabase("persistent-preferences.db")
-        );
+        KissManager reloadedManager = new KissManager(createPlugin(), testConfig(), store);
         assertFalse(reloadedManager.isEnabled(player));
-        reloadedManager.setEnabled(player, true);
         reloadedManager.close();
 
-        KissManager enabledManager = new KissManager(
-                createPlugin(),
-                testConfig(),
-                createDatabase("persistent-preferences.db")
-        );
-        assertTrue(enabledManager.isEnabled(player));
-        enabledManager.close();
-    }
-
-    private PlayerPreferenceDatabase createDatabase(String fileName) {
-        return new PlayerPreferenceDatabase(temporaryDirectory.resolve(fileName));
+        KissManager restartedManager = new KissManager(
+                createPlugin(), testConfig(), new PlayerPreferenceStore());
+        assertTrue(restartedManager.isEnabled(player));
+        restartedManager.close();
     }
 
     private static PlatformConfig testConfig() {

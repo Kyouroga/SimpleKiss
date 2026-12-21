@@ -30,7 +30,7 @@ subprojects {
 
     def currentJava = JavaVersion.current()
     if (currentJava < JavaVersion.VERSION_25) {
-        throw new GradleException('Building against the Paper 26.3 API requires Gradle to run on JDK 25 or newer. Set JAVA_HOME to JDK 25 and rerun the build.')
+        throw new GradleException('Building against the Paper 26.4 API requires Gradle to run on JDK 25 or newer. Set JAVA_HOME to JDK 25 and rerun the build.')
     }
 
     java {
