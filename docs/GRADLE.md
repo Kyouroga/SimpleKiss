@@ -12,11 +12,11 @@ This covers the build setup for SimpleKiss.
 
 ## Java Version
 
-JDK 25 or newer is required only to build against the currently published Paper 26.3 pre-2 API. Generated plugin classes target Java 21-compatible bytecode; this does not require a server to run Java 25. Use the Java runtime required by the Minecraft server version being run.
+JDK 25 or newer is required only to build against the currently published Paper 26.4 API. Generated plugin classes target Java 21-compatible bytecode; this does not require a server to run Java 25. Use the Java runtime required by the Minecraft server version being run.
 
 If a build fails because of Java, make sure the correct JDK is selected in your shell before running Gradle. On most systems this means setting `JAVA_HOME` to the desired JDK installation.
 
-In Windows PowerShell, set `JAVA_HOME` to your JDK 25 installation before running the wrapper:
+In Windows PowerShell, set `JAVA_HOME` to your JDK 25 or newer installation before running the wrapper:
 
 Replace `C:\Path\To\JDK-25` below with the actual JDK installation directory on your computer. The directory should contain a `bin\java.exe` file; do not include `\bin` in `JAVA_HOME`.
 
